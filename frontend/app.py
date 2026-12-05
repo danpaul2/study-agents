@@ -33,7 +33,7 @@ STATUS_ICON = {"uploaded": "📄", "running": "⚙️", "awaiting_teacher": "�
                "rejected": "⛔", "failed": "❌", "delivery_unverified": "⚠️", "delivery_failed": "⚠️", "closed": "🔒"}
 
 st.title("📚 Agentic Study Material & Quiz Generator")
-tab_up, tab_review, tab_jobs = st.tabs(["1 · Upload & generate", "2 · Teacher review", "3 · Jobs, delivery & logs"])
+tab_up, tab_review, tab_jobs, tab_quiz = st.tabs(["1 · Upload & generate", "2 · Teacher review", "3 · Jobs, delivery & logs", "4 · Take the quiz"])
 
 # ------------------------------------------------------------------ tab 1
 with tab_up:
@@ -179,3 +179,65 @@ with tab_review:
                             st.success(f"Recorded: {dec}")
                             time.sleep(1)
                             st.rerun()
+
+
+# ------------------------------------------------------------------ tab 4: interactive quiz (answers hidden until submit)
+with tab_quiz:
+    jid = st.session_state.get("job_id")
+    if not jid:
+        st.info("Generate a job first (tab 1), or pick one in tab 3.")
+    else:
+        r = httpx.get(f"{BACKEND}/api/jobs/{jid}/approved-output", headers=HDR, timeout=60)
+        if r.status_code == 200:
+            questions = r.json()["quiz"]["questions"]
+            srcs = {q["id"]: q.get("sources", []) for q in questions}
+            st.success("Teacher-approved quiz")
+        else:
+            rv = api("GET", f"/api/jobs/{jid}/review")
+            questions, srcs = [], {}
+            if rv:
+                questions = rv["quiz"]["questions"]
+                srcs = {q["id"]: [f"[{c}] {rv['citations'].get(c, {}).get('citation', '?')}" for c in q["citations"]] for q in questions}
+                st.warning("Preview mode: this quiz has not been approved by the teacher yet.")
+        if questions:
+            skey, done = f"answers_{jid}", f"submitted_{jid}"
+            if not st.session_state.get(done):
+                with st.form(f"quizform_{jid}"):
+                    for i, q in enumerate(questions, 1):
+                        st.markdown(f"**Q{i}. {q['question']}**  _({q['type'].replace('_', ' ')}, {q['difficulty']})_")
+                        if q["type"] in ("mcq", "true_false"):
+                            st.radio("Your answer", q["options"], index=None, key=f"w_{jid}_{q['id']}", label_visibility="collapsed")
+                        else:
+                            st.text_area("Your answer", key=f"w_{jid}_{q['id']}", label_visibility="collapsed")
+                    if st.form_submit_button("Submit answers", type="primary"):
+                        st.session_state[skey] = {q["id"]: st.session_state.get(f"w_{jid}_{q['id']}") for q in questions}
+                        st.session_state[done] = True
+                        st.rerun()
+            else:
+                given, correct, auto_total = st.session_state[skey], 0, 0
+                for i, q in enumerate(questions, 1):
+                    ans = given.get(q["id"])
+                    with st.container(border=True):
+                        st.markdown(f"**Q{i}. {q['question']}**")
+                        if q["type"] in ("mcq", "true_false"):
+                            auto_total += 1
+                            ok = (ans or "").strip().lower() == q["answer"].strip().lower()
+                            correct += ok
+                            st.write(("✅ Correct" if ok else "❌ Incorrect") + f" - you chose: {ans or '(no answer)'}")
+                            if not ok:
+                                st.write(f"Correct answer: **{q['answer']}**")
+                        else:
+                            auto_total += 1
+                            st.write(f"Your answer: {ans or '(no answer)'}")
+                            st.write(f"Model answer: **{q['answer']}**")
+                            mark = st.checkbox("I got this right", key=f"self_{jid}_{q['id']}")
+                            correct += bool(mark)
+                        st.caption(f"Why: {q['explanation']}")
+                        if srcs.get(q["id"]):
+                            st.caption("Source: " + "; ".join(srcs[q["id"]]))
+                st.subheader(f"Score: {correct} / {auto_total}")
+                st.caption("Short-answer questions are self-marked using the checkboxes.")
+                if st.button("Retake quiz"):
+                    for k in [skey, done] + [k for k in st.session_state if k.startswith((f"w_{jid}_", f"self_{jid}_"))]:
+                        st.session_state.pop(k, None)
+                    st.rerun()

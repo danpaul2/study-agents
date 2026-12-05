@@ -6,3 +6,7 @@ __pycache__/
 .venv/
 reports/*.json
 reports/*.md
+logs/
+specialist/logs/
+data/n8n_files/
+*.db
