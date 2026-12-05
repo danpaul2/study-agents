@@ -1,0 +1,11 @@
+2026-12-05 19:44:09,841 INFO A2A request id=5e4c61de0579424e8eb5cb6c5d28fe78 method=message/send from=127.0.0.1
+2026-12-05 19:44:30,936 INFO 
+LiteLLM completion() model= llama3.2:3b; provider = ollama
+2026-12-05 19:44:44,490 WARNING specialist LLM attempt 1 failed: litellm.InternalServerError: OllamaException - {"error":"model requires more system memory (2.3 GiB) than is available (1.9 GiB)"}
+2026-12-05 19:44:47,222 INFO 
+LiteLLM completion() model= llama3.2:3b; provider = ollama
+2026-12-05 19:44:49,561 WARNING specialist LLM attempt 2 failed: litellm.InternalServerError: OllamaException - {"error":"model requires more system memory (2.3 GiB) than is available (1.9 GiB)"}
+2026-12-05 19:44:50,004 INFO 
+LiteLLM completion() model= llama3.2:3b; provider = ollama
+2026-12-05 19:44:52,113 WARNING specialist LLM attempt 3 failed: litellm.InternalServerError: OllamaException - {"error":"model requires more system memory (2.3 GiB) than is available (1.9 GiB)"}
+2026-12-05 19:44:52,113 INFO A2A task b1923cf6ff8a49a9b6e92a44b89fbe4c -> failed (6 items)
